@@ -33,11 +33,24 @@ export interface PoseFrame {
   landmarks: Array<{ x: number; y: number; z: number; visibility: number }>;
 }
 
+function formatApiError(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => (typeof item === "object" && item && "msg" in item ? String(item.msg) : String(item)))
+      .join("; ");
+  }
+  if (detail && typeof detail === "object" && "msg" in detail) {
+    return String((detail as { msg: unknown }).msg);
+  }
+  return fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail ?? "Request failed");
+    throw new Error(formatApiError(err.detail, res.statusText || "Request failed"));
   }
   return res.json() as Promise<T>;
 }

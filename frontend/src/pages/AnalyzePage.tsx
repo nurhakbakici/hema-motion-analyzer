@@ -12,6 +12,7 @@ export function AnalyzePage() {
   const [mode, setMode] = useState<Mode>("camera");
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -21,14 +22,20 @@ export function AnalyzePage() {
 
   const handleFileAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    const file = fileRef.current?.files?.[0];
-    if (!file || !selectedId) return;
+    if (!selectedId) {
+      setError("Please select a technique first.");
+      return;
+    }
+    if (!selectedFile) {
+      setError("Please choose a video file first.");
+      return;
+    }
 
     setAnalyzing(true);
     setError(null);
     setResult(null);
     try {
-      setResult(await api.analyzeVideo(selectedId, file));
+      setResult(await api.analyzeVideo(selectedId, selectedFile));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -110,12 +117,32 @@ export function AnalyzePage() {
               <div className="text-sm font-medium">Click to select your practice video</div>
               <div className="text-xs text-brand-400 mt-1">MP4, MOV, AVI</div>
             </div>
-            <input ref={fileRef} type="file" accept="video/*" className="hidden" />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="video/*,.mp4,.mov,.avi,.mkv,.webm"
+              className="hidden"
+              onChange={(e) => {
+                setError(null);
+                setSelectedFile(e.target.files?.[0] ?? null);
+              }}
+            />
           </label>
+          {selectedFile && (
+            <div className="text-xs text-brand-300 px-1">
+              Selected: <span className="text-accent-400">{selectedFile.name}</span>
+              {" "}({(selectedFile.size / (1024 * 1024)).toFixed(1)} MB)
+            </div>
+          )}
+          {selectedId && techniques.find((t) => t.id === selectedId)?.expert_count === 0 && (
+            <div className="text-sm text-amber-300 bg-amber-900/20 border border-amber-800 rounded-lg px-4 py-3">
+              This technique has no expert videos yet. Upload reference videos on the Train page first.
+            </div>
+          )}
           <button
             type="submit"
             className="btn-primary w-full flex items-center justify-center gap-2"
-            disabled={analyzing || !selectedId}
+            disabled={analyzing || !selectedId || !selectedFile}
           >
             {analyzing ? <><Loader2 size={16} className="animate-spin" /> Analyzing…</> : "Analyze Video"}
           </button>

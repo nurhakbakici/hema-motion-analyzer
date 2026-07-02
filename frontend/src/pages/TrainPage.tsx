@@ -8,6 +8,7 @@ export function TrainPage() {
   const [techniques, setTechniques] = useState<TechniqueInfo[]>([]);
   const [selectedId, setSelectedId] = useState(params.get("technique") ?? "");
   const [uploading, setUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string; frames?: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -17,16 +18,22 @@ export function TrainPage() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    const file = fileRef.current?.files?.[0];
-    if (!file || !selectedId) return;
+    if (!selectedId) {
+      setResult({ ok: false, message: "Please select a technique first." });
+      return;
+    }
+    if (!selectedFile) {
+      setResult({ ok: false, message: "Please choose a video file first." });
+      return;
+    }
 
     setUploading(true);
     setResult(null);
     try {
-      const res = await api.uploadExpertVideo(selectedId, file);
+      const res = await api.uploadExpertVideo(selectedId, selectedFile);
       setResult({ ok: true, message: res.message, frames: res.frame_count });
+      setSelectedFile(null);
       if (fileRef.current) fileRef.current.value = "";
-      // Refresh technique list to update count
       api.listTechniques().then(setTechniques);
     } catch (e: any) {
       setResult({ ok: false, message: e.message });
@@ -79,14 +86,18 @@ export function TrainPage() {
             <input
               ref={fileRef}
               type="file"
-              accept="video/*"
+              accept="video/*,.mp4,.mov,.avi,.mkv,.webm"
               className="hidden"
-              onChange={() => setResult(null)}
+              onChange={(e) => {
+                setResult(null);
+                setSelectedFile(e.target.files?.[0] ?? null);
+              }}
             />
           </label>
-          {fileRef.current?.files?.[0] && (
-            <div className="text-xs text-brand-400 px-1">
-              Selected: {fileRef.current.files[0].name}
+          {selectedFile && (
+            <div className="text-xs text-brand-300 px-1">
+              Selected: <span className="text-accent-400">{selectedFile.name}</span>
+              {" "}({(selectedFile.size / (1024 * 1024)).toFixed(1)} MB)
             </div>
           )}
         </div>
@@ -94,7 +105,7 @@ export function TrainPage() {
         <button
           type="submit"
           className="btn-primary w-full flex items-center justify-center gap-2"
-          disabled={uploading || !selectedId}
+          disabled={uploading || !selectedId || !selectedFile}
         >
           {uploading ? (
             <>
