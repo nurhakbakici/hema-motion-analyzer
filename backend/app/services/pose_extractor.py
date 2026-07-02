@@ -72,7 +72,16 @@ def _convert_video_with_ffmpeg(video_path: Path) -> Path:
         str(out_path),
     ]
     result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0 or not out_path.exists() or out_path.stat().st_size == 0:
+    try:
+        valid = (
+            result.returncode == 0
+            and out_path.exists()
+            and out_path.stat().st_size > 0
+        )
+    except OSError:
+        valid = False
+
+    if not valid:
         out_path.unlink(missing_ok=True)
         raise ValueError(
             "Video format is not supported. Convert the file to MP4 (H.264) and try again."
